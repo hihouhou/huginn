@@ -3,10 +3,6 @@
 module LiquidInterpolatable
   extend ActiveSupport::Concern
 
-  included do
-    validate :validate_interpolation
-  end
-
   def valid?(context = nil)
     super
   rescue Liquid::Error
@@ -113,7 +109,7 @@ module LiquidInterpolatable
     def initialize(agent)
       outer_scope = { '_agent_' => agent }
 
-      Agents::KeyValueStoreAgent.merge(agent.controllers).find_each do |kvs|
+      Agents::KeyValueStoreAgent.merge(agent.controllers).where(user_id: agent.user_id).find_each do |kvs|
         outer_scope[kvs.options[:variable]] = kvs.memory
       end
 
@@ -182,7 +178,10 @@ module LiquidInterpolatable
         end
       end
 
+      agent = @context&.registers&.[](:agent)
+      proxy = OutboundProxy.agent_request_url(agent&.options&.[]('use_agent_proxy'))
       http = Faraday.new do |builder|
+        builder.proxy = proxy if proxy
         builder.adapter :net_http
         # The follow_redirects middleware does not handle non-HTTP URLs.
       end
